@@ -6673,13 +6673,33 @@ body.pierre-review .review-conversation:not([data-doc-layout="centered"]) { marg
 
   /* Compact header: every pixel here is vertical space the diff loses.
      Tighter padding/gaps; the viewed count and header chips must not wrap
-     into extra rows — cap chip width and ellipsize instead. */
+     into extra rows — cap chip width and ellipsize instead. No flex-wrap:
+     wrapping preempts shrinking; the shrink chain below keeps one row down
+     to ~320px viewports (root-level clip guards anything narrower). */
   .header { padding: 8px 12px; }
-  .header-left, .header-right { gap: 6px; }
+  /* The left side (logo + stack chip + viewed count) must yield width to
+     the right side's fixed-size buttons: without min-width:0 the header's
+     min-content exceeds a phone viewport and the whole page scrolls
+     sideways (measured 580px on a 390px screen). */
+  .header-left { min-width: 0; flex: 1 1 auto; }
+  .header-right { gap: 6px; }
   .viewed-count { white-space: nowrap; }
   .stack-chip-btn, .resume-pr-pill, .header-chip { max-width: 42vw; min-width: 0; }
   .stack-chip-label, .resume-pr-pill { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .btn-primary { padding: 6px 12px; }
+  /* Prev/next comment chevrons are redundant on touch (the count button
+     opens the list); dropping them keeps the header's min-content inside
+     one row. The viewed count drops its label for the same reason. */
+  .comment-nav-group.has-comments .comment-nav-btn { display: none; }
+  .viewed-label { display: none; }
+
+  /* Root-level horizontal clip. Android Chrome widens the layout viewport
+     to fit the widest descendant bounding rect (even inside clipped
+     scrollers) and renders the page zoomed out — the user sees the header
+     "go too far right" and pinch-zoom shrinking the text. Clipping the
+     root keeps the viewport at device width. Vertical scrolling is
+     unaffected; overflow-x: clip does not create a scroll container. */
+  html { overflow-x: clip; }
   /* Find-in-diff button: touch screens have no Ctrl+F, so the search panel
      is exposed in the header. Desktop keeps the keyboard shortcut and the
      upstream header layout. */

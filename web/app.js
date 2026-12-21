@@ -3233,12 +3233,22 @@
     '--diffs-widget-fg: var(--crit-fg-primary);' +
     '--diffs-widget-border: var(--crit-border);' +
     '}';
+  // Android Chrome computes the layout viewport from the bounding rects of
+  // page descendants — including code lines inside Pierre's clipped
+  // scrollers (style.css's mobile pass documents the same behavior for the
+  // classic renderer). One long code line then widens the whole page and
+  // the phone renders it zoomed out. Cap the line boxes on mobile so no
+  // rect exceeds the card; Pierre's horizontal scroll is a desktop affordance.
+  const PIERRE_MOBILE_CSS = '@media (max-width: 768px) {' +
+    'diffs-container pre code > div, diffs-container pre code > div > span ' +
+    '{ max-width: 100%; overflow: hidden; }' +
+    '}';
   // ----- Quote highlights inside Pierre (CSS Custom Highlight API) -----
   // Comments created from a text selection carry `quote` (+ quote_offset).
   // Pierre owns the code DOM (shadow roots, virtualized), so instead of
   // wrapping text in <mark> we register Ranges with CSS.highlights; the
   // ::highlight(crit-quote) rule is injected into Pierre via unsafeCSS.
-  const PIERRE_UNSAFE_CSS = window.crit.pierreDOM.unsafeCSS + PIERRE_FIND_CSS;
+  const PIERRE_UNSAFE_CSS = window.crit.pierreDOM.unsafeCSS + PIERRE_FIND_CSS + PIERRE_MOBILE_CSS;
   const pierreDecorations = window.crit.pierreDOM.createDecorations();
 
   function pierreQuotedComments(file) {
@@ -7644,7 +7654,9 @@
     }
     const el = document.getElementById('viewedCount');
     if (files.length <= 1) { el.textContent = ''; return; }
-    el.textContent = viewed + ' / ' + files.length + ' files viewed';
+    // The "files viewed" words sit in their own span so the mobile header
+    // can drop them ("0 / 17" is self-evident there) and keep one row.
+    el.innerHTML = viewed + ' / ' + files.length + '<span class="viewed-label"> files viewed</span>';
     el.classList.toggle('all-viewed', viewed === files.length);
   }
 
