@@ -6671,6 +6671,20 @@ body.pierre-review .review-conversation:not([data-doc-layout="centered"]) { marg
   .header-context { display: none !important; }
   .base-branch-picker { display: none !important; }
 
+  /* Compact header: every pixel here is vertical space the diff loses.
+     Tighter padding/gaps; the viewed count and header chips must not wrap
+     into extra rows — cap chip width and ellipsize instead. */
+  .header { padding: 8px 12px; }
+  .header-left, .header-right { gap: 6px; }
+  .viewed-count { white-space: nowrap; }
+  .stack-chip-btn, .resume-pr-pill, .header-chip { max-width: 42vw; min-width: 0; }
+  .stack-chip-label, .resume-pr-pill { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn-primary { padding: 6px 12px; }
+  /* Find-in-diff button: touch screens have no Ctrl+F, so the search panel
+     is exposed in the header. Desktop keeps the keyboard shortcut and the
+     upstream header layout. */
+  #findToggle { display: flex; }
+
   /* Chrome on mobile computes viewport width from getBoundingClientRect() of
      all descendants, including those inside overflow:clip containers. A
      wrapping inline <span> (e.g. a syntax token) has a bounding rect that is
@@ -6690,8 +6704,12 @@ body.pierre-review .review-conversation:not([data-doc-layout="centered"]) { marg
      remaining flex space and crush the filename. Override the base 10px
      gap on the wrap axis so row 2 sits tight under row 1 (the base gap is
      fine as column-gap for inline spacing within each row). */
-  .file-header { flex-wrap: wrap; row-gap: 2px; }
+  .file-header { flex-wrap: wrap; row-gap: 0; padding: 5px 12px; gap: 8px; }
   .file-header-viewed { display: none; }
+  /* Compact: the toggle pills and badges already have small type; shrink the
+     toggle box and the row-2 indent (chevron 16px + gap 8px) to match. */
+  .file-header-toggle { padding: 2px; }
+  .file-header-toggle .toggle-btn { height: 18px; padding: 0 6px; }
 
   /* Row 1: chevron, icon, name, comment-btn (default flex order = source
      order). Push the comment button to the right edge via margin-left:auto
@@ -6711,13 +6729,16 @@ body.pierre-review .review-conversation:not([data-doc-layout="centered"]) { marg
   }
 
   /* Row 2 items — assign explicit order so they all land after the break. */
-  .file-header-toggle { order: 10; margin-left: 28px; }
+  .file-header-toggle { order: 10; margin-left: 24px; }
   .file-header-badge  { order: 20; margin-left: auto; }
   .file-header-stats  { order: 21; }
   /* Row 1 items keep default order (0); the comment button stays on row 1
      because order:0 < 5 < 10. */
 
 }
+
+/* Desktop keeps the keyboard shortcut; the find button is mobile-only. */
+@media (min-width: 769px) { #findToggle { display: none !important; } }
 
 /* Mobile file picker — shown instead of the hidden file-tree sidebar. */
 .mobile-file-picker-bar {
@@ -6728,7 +6749,7 @@ body.pierre-review .review-conversation:not([data-doc-layout="centered"]) { marg
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 8px 14px;
+    padding: 5px 12px;
     background: var(--crit-bg-card);
     border-bottom: 1px solid var(--crit-border);
     position: sticky;
@@ -6753,7 +6774,7 @@ body.pierre-review .review-conversation:not([data-doc-layout="centered"]) { marg
     border-radius: 6px;
     padding: 6px 8px;
     cursor: pointer;
-    min-height: 44px;
+    min-height: 36px;
   }
   .mobile-file-picker-select:focus {
     outline: 2px solid var(--crit-brand);

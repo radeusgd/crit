@@ -2724,6 +2724,7 @@
       treeSyncQueued = true;
       requestAnimationFrame(function() { treeSyncQueued = false; syncTreeActiveFromPierre(); });
     });
+    updateFindToggle();
     return pierreView;
   }
 
@@ -3207,6 +3208,21 @@
     }, true);
   })();
 
+  // The header find button exposes Pierre's search panel on touch screens,
+  // where Cmd/Ctrl+F has no modifier key. Hidden when there is nothing to
+  // search (document views, no Pierre view yet); a click while the settings
+  // panel or the diagram overlay is up no-ops, same as the shortcut.
+  function updateFindToggle() {
+    const el = document.getElementById('findToggle');
+    if (!el) return;
+    const searchable = !!pierreView && files.some(function(f) { return !f.orphaned && !pierreIsDocumentView(f); });
+    el.style.display = searchable ? '' : 'none';
+  }
+  document.getElementById('findToggle').addEventListener('click', function() {
+    if (!pierreFindActive()) return;
+    pierreView.viewer.openSearch();
+  });
+
   // The search panel and its match highlights take Crit's colours; the
   // override variables are Pierre's documented hooks.
   const PIERRE_FIND_CSS = ':host {' +
@@ -3430,6 +3446,7 @@
     }
     if (pierreView) { pierreView.destroy(); pierreView = null; }
     pierreFindLoadRun = null;
+    updateFindToggle();
     // The next view creates its own ResizeObserver. Ours must be created after
     // it to run after Pierre's scroll fix, so drop it with the view.
     if (pierreDocumentResizeObserver) { pierreDocumentResizeObserver.disconnect(); pierreDocumentResizeObserver = null; }
@@ -3844,6 +3861,7 @@
   function renderFileByPath(filePath) {
     const file = getFileByPath(filePath);
     if (!file) return;
+    updateFindToggle();
     saveOpenFormContent(filePath);
     if (storyActive()) {
       if (!renderStoryFileByPath(filePath)) renderStory();
