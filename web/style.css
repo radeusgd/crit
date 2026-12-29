@@ -6622,7 +6622,28 @@ body.pierre-review .review-conversation:not([data-doc-layout="centered"]) { marg
   /* Story mode reuses the left sidebar toggle for the chapter drawer. */
   body.crit-story-active #fileTreeToggle { display: flex !important; }
   .sidebar-resize-handle { display: none !important; }
-  .comments-panel { display: none !important; }
+  /* Comments panel: a fixed full-screen sheet below the header, so the
+     💬 count button works on phones (hiding the panel dead-ends comment
+     browsing). The close button in the panel header dismisses it. */
+  .comments-panel {
+    /* display:flex !important beats the ≤600px blanket hide above; the
+       closed state is handled by .comments-panel-hidden below. */
+    display: flex !important;
+    position: fixed;
+    top: var(--header-height, 49px);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-width: none;
+    height: auto;
+    z-index: 200;
+    box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.35);
+  }
+  /* !important so it wins over the base rule's display:flex above; a
+     display:none box has no bounding rect, which matters on Android where
+     wide rects (even fixed/off-canvas ones) widen the layout viewport. */
+  .comments-panel-hidden { display: none !important; }
   .scope-toggle { display: none !important; }
   .diff-mode-toggle { display: none !important; }
   .header-context { display: none !important; }
@@ -6673,45 +6694,21 @@ body.pierre-review .review-conversation:not([data-doc-layout="centered"]) { marg
   .diff-view,
   .diff-view-unified { overflow-x: auto; }
 
-  /* File header on mobile: two-row layout.
-     Row 1: [chevron] [icon] [name ………………] [comment-btn]
-     Row 2:           [toggle] ……………… [badge] [+/- stats]
-     Row 2 is indented past the chevron and aligned with the icon. Hide the
-     "Viewed" checkbox whose margin-left:auto would otherwise consume all
-     remaining flex space and crush the filename. Override the base 10px
-     gap on the wrap axis so row 2 sits tight under row 1 (the base gap is
-     fine as column-gap for inline spacing within each row). */
-  .file-header { flex-wrap: wrap; row-gap: 0; padding: 5px 12px; gap: 8px; }
-
+  /* File header on mobile: one slim row.
+     [chevron] [icon] [name ………………] [badge] [+/- stats] [comment-btn]
+     The forced row break (::after) is removed; the Document/Rendered
+     toggle, when present (markdown), wraps to its own right-aligned row
+     via flex-basis 100%. Name shrinks with ellipsis (min-width:0 in base). */
+  .file-header { flex-wrap: wrap; row-gap: 2px; padding: 4px 12px; gap: 8px; }
   .file-header-viewed { display: none; }
-  /* Compact: the toggle pills and badges already have small type; shrink the
-     toggle box and the row-2 indent (chevron 16px + gap 8px) to match. */
+  .file-header::after { content: none; }
+  .file-header-badge { order: 0; margin-left: auto; }
+  .file-header-stats { order: 0; }
+  .file-comment-btn { margin-left: 0; }
+  .file-header-toggle { order: 30; margin-left: auto; flex-basis: 100%; justify-content: flex-end; }
+  /* Compact: the toggle pills already have small type; shrink the box. */
   .file-header-toggle { padding: 2px; }
   .file-header-toggle .toggle-btn { height: 18px; padding: 0 6px; }
-
-  /* Row 1: chevron, icon, name, comment-btn (default flex order = source
-     order). Push the comment button to the right edge via margin-left:auto
-     so the name expands to fill the row. */
-  .file-comment-btn { margin-left: auto; }
-
-  /* Force a row break before row 2's items. The pseudo-element on
-     .file-header-name uses the flex-wrap trick: a 100%-basis item triggers
-     wrap before whatever comes after the name in source order.
-     Place it AFTER the name so row 1 ends at the comment button. */
-  .file-header::after {
-    content: '';
-    flex-basis: 100%;
-    width: 0;
-    height: 0;
-    order: 5;
-  }
-
-  /* Row 2 items — assign explicit order so they all land after the break. */
-  .file-header-toggle { order: 10; margin-left: 24px; }
-  .file-header-badge  { order: 20; margin-left: auto; }
-  .file-header-stats  { order: 21; }
-  /* Row 1 items keep default order (0); the comment button stays on row 1
-     because order:0 < 5 < 10. */
 
 }
 
