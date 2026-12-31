@@ -237,6 +237,19 @@ func TestDaemonArgsForReconnect_OutputAndPublicURL(t *testing.T) {
 	}
 }
 
+func TestDaemonArgsForReconnect_KeepsPort(t *testing.T) {
+	home := t.TempDir()
+	testutil.SetHome(t, home)
+	key := "839f3b4cd5d6"
+	defaultDir, err := daemon.ReviewFilePath(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := daemon.SessionEntry{Port: 47991}
+	args := daemonArgsForReconnect(key, nil, stale, defaultDir, false)
+	assertDaemonFlag(t, args, "--port", "47991")
+}
+
 func TestDaemonArgsForReconnect_NoOpen(t *testing.T) {
 	home := t.TempDir()
 	testutil.SetHome(t, home)

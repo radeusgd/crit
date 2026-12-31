@@ -117,6 +117,7 @@ func daemonArgsForReconnect(sessionKey string, cliArgs []string, stale daemon.Se
 	args = appendReconnectPathFlags(sessionKey, args, reviewDir)
 	args = daemon.AppendCommonDaemonFlags(args, daemon.CommonDaemonFlags{
 		Host:                        stale.Host,
+		Port:                        config.SinglePort(stale.Port),
 		PublicURL:                   stale.PublicURL,
 		AllowUnauthenticatedNetwork: config.NeedsUnauthenticatedNetworkAck(stale.Host, stale.PublicURL),
 		NoOpen:                      noOpen,
