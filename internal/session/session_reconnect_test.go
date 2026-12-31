@@ -246,7 +246,7 @@ func TestDaemonArgsForReconnect_KeepsPort(t *testing.T) {
 		t.Fatal(err)
 	}
 	stale := daemon.SessionEntry{Port: 47991}
-	args := daemonArgsForReconnect(key, nil, stale, defaultDir, false)
+	args := daemonArgsForReconnect(key, nil, stale, defaultDir, false, "")
 	assertDaemonFlag(t, args, "--port", "47991")
 }
 
