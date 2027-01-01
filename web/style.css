@@ -6830,6 +6830,45 @@ body.pierre-review .review-conversation:not([data-doc-layout="centered"]) { marg
   }
 }
 
+/* Compact phone header. The 44px touch targets, the diff-range chip and
+   the finish button together exceed a ~390px viewport: the finish/approve
+   button lands past the right edge and gets clipped. Keep the lean one-row
+   shape and shrink the header's type and boxes instead of wrapping — much
+   smaller fonts and padding, icons at 28px (tappable; the row gaps provide
+   the effective spacing). Declared AFTER the pointer:coarse block so these
+   overrides win the cascade for the same properties. */
+@media (max-width: 768px) {
+  .header { padding: 4px 8px; gap: 4px; }
+  .header-left { gap: 4px; }
+  .header-right { gap: 3px; }
+  .header-logo { height: 13px; }
+  .header-chip {
+    font-size: 10px;
+    padding: 2px 6px;
+    height: 18px;
+    gap: 3px;
+    border-radius: 5px;
+  }
+  .stack-chip-btn, .resume-pr-pill, .header-chip { max-width: 34vw; }
+  .comment-nav-btn, .comment-count-btn, .theme-toggle, .update-btn, #findToggle {
+    padding: 3px;
+    min-width: 0;
+    min-height: 0;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .comment-count-icon { width: 14px; height: 14px; }
+  .comment-count-number { font-size: 11px; }
+  .update-btn-label { display: none; }
+  .btn, .btn-primary { font-size: 12px; padding: 5px 10px; }
+  .crit-response-button { padding: 5px 10px; font-size: 12px; gap: 4px; }
+  /* Overlays that pin below the header follow its compact height. */
+  html { --header-height: 38px; }
+}
+
 /* F3: add-comment affordance for touch in rendered documents */
 @media (pointer: coarse) {
   .line-num::before {
