@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tomasz-tomczyk/crit/internal/config"
 	"github.com/tomasz-tomczyk/crit/internal/daemon"
 	"github.com/tomasz-tomczyk/crit/internal/testutil"
 )
@@ -47,7 +48,7 @@ func TestReconnectDeadSession_MissingReview(t *testing.T) {
 	home := t.TempDir()
 	testutil.SetHome(t, home)
 
-	_, err := reconnectDeadSession("839f3b4cd5d6", daemon.SessionEntry{}, false, false, "")
+	_, err := reconnectDeadSession("839f3b4cd5d6", daemon.SessionEntry{}, false, false, "", daemon.CommonDaemonFlags{})
 	if err == nil {
 		t.Fatal("expected error for missing review")
 	}
@@ -71,7 +72,7 @@ func TestReconnectDeadSession_InvalidJSON(t *testing.T) {
 	}
 	writeFile(t, critPath, "not json")
 
-	_, err = reconnectDeadSession(key, daemon.SessionEntry{}, false, false, "")
+	_, err = reconnectDeadSession(key, daemon.SessionEntry{}, false, false, "", daemon.CommonDaemonFlags{})
 	if err == nil {
 		t.Fatal("expected parse error")
 	}
@@ -113,7 +114,7 @@ func TestReconnectDeadSession_RestartsDaemon(t *testing.T) {
 	t.Cleanup(func() { startDaemonForReconnect = orig })
 
 	stderr := captureStderr(t, func() {
-		entry, err := reconnectDeadSession(key, daemon.SessionEntry{}, false, false, "")
+		entry, err := reconnectDeadSession(key, daemon.SessionEntry{}, false, false, "", daemon.CommonDaemonFlags{})
 		if err != nil {
 			t.Fatalf("reconnectDeadSession: %v", err)
 		}
@@ -216,7 +217,7 @@ func TestReconnectDeadSession_OutputReviewPath(t *testing.T) {
 	}
 	t.Cleanup(func() { startDaemonForReconnect = orig })
 
-	if _, err := reconnectDeadSession(key, stale, false, false, ""); err != nil {
+	if _, err := reconnectDeadSession(key, stale, false, false, "", daemon.CommonDaemonFlags{}); err != nil {
 		t.Fatalf("reconnectDeadSession: %v", err)
 	}
 }
@@ -229,7 +230,7 @@ func TestDaemonArgsForReconnect_OutputAndPublicURL(t *testing.T) {
 		ReviewPath: revDir,
 		PublicURL:  "https://crit.example.com",
 	}
-	args := daemonArgsForReconnect(key, []string{"doc.md"}, stale, revDir, false, "")
+	args := daemonArgsForReconnect(key, []string{"doc.md"}, stale, revDir, false, "", daemon.CommonDaemonFlags{})
 	assertDaemonFlag(t, args, "--output", outputDir)
 	assertDaemonFlag(t, args, "--public-url", "https://crit.example.com")
 	if !containsArg(args, "doc.md") {
@@ -246,8 +247,48 @@ func TestDaemonArgsForReconnect_KeepsPort(t *testing.T) {
 		t.Fatal(err)
 	}
 	stale := daemon.SessionEntry{Port: 47991}
-	args := daemonArgsForReconnect(key, nil, stale, defaultDir, false, "")
+	args := daemonArgsForReconnect(key, nil, stale, defaultDir, false, "", daemon.CommonDaemonFlags{})
 	assertDaemonFlag(t, args, "--port", "47991")
+}
+
+// A revive with no usable registry entry (e.g. entries cleaned after the
+// daemon was killed) must fall back to the listener flags the reconnecting
+// CLI itself resolved — otherwise the daemon binds an ephemeral port no
+// caller can reach.
+func TestDaemonArgsForReconnect_FallsBackToCLIFlags(t *testing.T) {
+	home := t.TempDir()
+	testutil.SetHome(t, home)
+	key := "839f3b4cd5d6"
+	defaultDir, err := daemon.ReviewFilePath(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := daemonArgsForReconnect(key, nil, daemon.SessionEntry{}, defaultDir, false, "", daemon.CommonDaemonFlags{
+		Port:      config.SinglePort(47800),
+		Host:      "127.0.0.1",
+		PublicURL: "https://crit.example.com",
+	})
+	assertDaemonFlag(t, args, "--port", "47800")
+	// 127.0.0.1 is the flag default, so AppendCommonDaemonFlags omits it.
+	assertDaemonFlag(t, args, "--public-url", "https://crit.example.com")
+}
+
+// Explicit registry values win over the CLI fallbacks.
+func TestDaemonArgsForReconnect_RegistryBeatsFallback(t *testing.T) {
+	home := t.TempDir()
+	testutil.SetHome(t, home)
+	key := "839f3b4cd5d6"
+	defaultDir, err := daemon.ReviewFilePath(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := daemon.SessionEntry{Host: "127.0.0.1", Port: 47991, PublicURL: "https://old.example.com"}
+	args := daemonArgsForReconnect(key, nil, stale, defaultDir, false, "", daemon.CommonDaemonFlags{
+		Port:      config.SinglePort(47800),
+		PublicURL: "https://new.example.com",
+	})
+	assertDaemonFlag(t, args, "--port", "47991")
+	assertDaemonFlag(t, args, "--public-url", "https://old.example.com")
 }
 
 func TestDaemonArgsForReconnect_NoOpen(t *testing.T) {
@@ -267,7 +308,7 @@ func TestDaemonArgsForReconnect_NoOpen(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			args := daemonArgsForReconnect(key, []string{"range:HEAD~1..HEAD"}, daemon.SessionEntry{}, defaultDir, tt.noOpen, "")
+			args := daemonArgsForReconnect(key, []string{"range:HEAD~1..HEAD"}, daemon.SessionEntry{}, defaultDir, tt.noOpen, "", daemon.CommonDaemonFlags{})
 			if got := containsArg(args, "--no-open"); got != tt.noOpen {
 				t.Errorf("args %v: --no-open present = %v, want %v", args, got, tt.noOpen)
 			}
@@ -488,10 +529,10 @@ func TestDaemonArgsForReconnect_Title(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	args := daemonArgsForReconnect(key, []string{"doc.md"}, daemon.SessionEntry{}, defaultDir, false, "agent 3")
+	args := daemonArgsForReconnect(key, []string{"doc.md"}, daemon.SessionEntry{}, defaultDir, false, "agent 3", daemon.CommonDaemonFlags{})
 	assertDaemonFlag(t, args, "--title", "agent 3")
 
-	args = daemonArgsForReconnect(key, []string{"doc.md"}, daemon.SessionEntry{}, defaultDir, false, "")
+	args = daemonArgsForReconnect(key, []string{"doc.md"}, daemon.SessionEntry{}, defaultDir, false, "", daemon.CommonDaemonFlags{})
 	if slices.Contains(args, "--title") {
 		t.Errorf("args %v contain --title, want none without a title", args)
 	}
@@ -506,7 +547,7 @@ func TestDaemonArgsForReconnect_Host(t *testing.T) {
 		t.Fatal(err)
 	}
 	stale := daemon.SessionEntry{Host: "0.0.0.0"}
-	args := daemonArgsForReconnect(key, nil, stale, defaultDir, false, "")
+	args := daemonArgsForReconnect(key, nil, stale, defaultDir, false, "", daemon.CommonDaemonFlags{})
 	assertDaemonFlag(t, args, "--host", "0.0.0.0")
 	foundAllow := false
 	for _, a := range args {
@@ -525,7 +566,7 @@ func TestReconnectDeadSession_StalePathMissing(t *testing.T) {
 	testutil.SetHome(t, home)
 	key := "839f3b4cd5d6"
 	missing := filepath.Join(t.TempDir(), ".crit")
-	_, err := reconnectDeadSession(key, daemon.SessionEntry{ReviewPath: missing}, false, false, "")
+	_, err := reconnectDeadSession(key, daemon.SessionEntry{ReviewPath: missing}, false, false, "", daemon.CommonDaemonFlags{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -598,7 +639,7 @@ func TestReconnectDeadSession_StartsDaemonInRecordedDirectory(t *testing.T) {
 	t.Cleanup(func() { startDaemonForReconnect = orig })
 
 	captureStderr(t, func() {
-		if _, err := reconnectDeadSession(key, daemon.SessionEntry{}, false, false, ""); err != nil {
+		if _, err := reconnectDeadSession(key, daemon.SessionEntry{}, false, false, "", daemon.CommonDaemonFlags{}); err != nil {
 			t.Fatalf("reconnectDeadSession: %v", err)
 		}
 	})
@@ -626,7 +667,7 @@ func TestReconnectDeadSession_MissingDirectoryFails(t *testing.T) {
 	}
 	t.Cleanup(func() { startDaemonForReconnect = orig })
 
-	if _, err := reconnectDeadSession(key, daemon.SessionEntry{}, false, false, ""); err == nil {
+	if _, err := reconnectDeadSession(key, daemon.SessionEntry{}, false, false, "", daemon.CommonDaemonFlags{}); err == nil {
 		t.Fatal("expected an error for a missing review directory")
 	}
 }

@@ -1,6 +1,10 @@
 package session
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/tomasz-tomczyk/crit/internal/config"
+)
 
 // CLIReviewConfig holds parsed review CLI flags for RunReview.
 type CLIReviewConfig struct {
@@ -17,6 +21,14 @@ type CLIReviewConfig struct {
 	IgnorePatterns     []string
 	SessionID          string
 	Title              string
+	// Listener flags the invoking CLI resolved (flag > env > config). They
+	// are fallbacks when a dead-session revive has no registry entry to
+	// take the listener from (e.g. entries cleaned after the daemon was
+	// killed) — without them the revived daemon binds an ephemeral port
+	// no caller can reach.
+	Host      string
+	Port      config.PortRange
+	PublicURL string
 }
 
 var (

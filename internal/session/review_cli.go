@@ -59,7 +59,11 @@ func RunReview(args []string) error {
 				go browser.OpenBrowserWithCommand(entry.BaseURL(), sc.OpenCmd)
 			}
 		} else {
-			entry, err = reconnectDeadSession(key, staleEntry, sc.NoOpen, sc.Quiet, sc.Title)
+			entry, err = reconnectDeadSession(key, staleEntry, sc.NoOpen, sc.Quiet, sc.Title, daemon.CommonDaemonFlags{
+				Host:      sc.Host,
+				Port:      sc.Port,
+				PublicURL: sc.PublicURL,
+			})
 			if err != nil {
 				return err
 			}

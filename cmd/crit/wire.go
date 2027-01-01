@@ -194,6 +194,9 @@ func init() {
 			IgnorePatterns:     sc.IgnorePatterns,
 			SessionID:          sc.SessionID,
 			Title:              sc.Title,
+			Host:               sc.Host,
+			Port:               sc.Port,
+			PublicURL:          sc.PublicURL,
 		}, nil
 	}
 	session.PreflightCheckFn = func(sc *session.CLIReviewConfig) string {

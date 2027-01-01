@@ -112,14 +112,30 @@ func resolveReconnectReviewDir(key string, stale daemon.SessionEntry) (string, e
 // daemonArgsForReconnect rebuilds _serve argv including flags not stored in cli_args.
 // noOpen comes from the reconnecting CLI (--no-open or no_open in config), and
 // so does title (--title); an empty title keeps the default tab title.
-func daemonArgsForReconnect(sessionKey string, cliArgs []string, stale daemon.SessionEntry, reviewDir string, noOpen bool, title string) []string {
+// fallback carries the listener flags the reconnecting CLI itself resolved
+// (flag > env > config); they fill in when the registry entry is gone or
+// predates a field, so a revived daemon never silently lands on an
+// unreachable listener (ephemeral port, loopback without the public URL).
+func daemonArgsForReconnect(sessionKey string, cliArgs []string, stale daemon.SessionEntry, reviewDir string, noOpen bool, title string, fallback daemon.CommonDaemonFlags) []string {
+	host := stale.Host
+	if host == "" {
+		host = fallback.Host
+	}
+	port := config.SinglePort(stale.Port)
+	if port.IsZero() {
+		port = fallback.Port
+	}
+	publicURL := stale.PublicURL
+	if publicURL == "" {
+		publicURL = fallback.PublicURL
+	}
 	args := daemonArgsFromCliArgs(sessionKey, cliArgs)
 	args = appendReconnectPathFlags(sessionKey, args, reviewDir)
 	args = daemon.AppendCommonDaemonFlags(args, daemon.CommonDaemonFlags{
-		Host:                        stale.Host,
-		Port:                        config.SinglePort(stale.Port),
-		PublicURL:                   stale.PublicURL,
-		AllowUnauthenticatedNetwork: config.NeedsUnauthenticatedNetworkAck(stale.Host, stale.PublicURL),
+		Host:                        host,
+		Port:                        port,
+		PublicURL:                   publicURL,
+		AllowUnauthenticatedNetwork: config.NeedsUnauthenticatedNetworkAck(host, publicURL),
 		NoOpen:                      noOpen,
 	})
 	if title != "" {
@@ -220,7 +236,9 @@ func reconnectDir(cj CritJSON, stale daemon.SessionEntry) (string, error) {
 }
 
 // reconnectDeadSession restarts a daemon for an existing review folder.
-func reconnectDeadSession(key string, stale daemon.SessionEntry, noOpen, quiet bool, title string) (daemon.SessionEntry, error) {
+// fallback carries the reconnecting CLI's own listener flags; see
+// daemonArgsForReconnect.
+func reconnectDeadSession(key string, stale daemon.SessionEntry, noOpen, quiet bool, title string, fallback daemon.CommonDaemonFlags) (daemon.SessionEntry, error) {
 	revDir, err := resolveReconnectReviewDir(key, stale)
 	if err != nil {
 		return daemon.SessionEntry{}, err
@@ -237,7 +255,7 @@ func reconnectDeadSession(key string, stale daemon.SessionEntry, noOpen, quiet b
 	if err := json.Unmarshal(data, &cj); err != nil {
 		return daemon.SessionEntry{}, fmt.Errorf("parsing review for session %s: %w", key, err)
 	}
-	daemonArgs := daemonArgsForReconnect(key, cj.CliArgs, stale, revDir, noOpen, title)
+	daemonArgs := daemonArgsForReconnect(key, cj.CliArgs, stale, revDir, noOpen, title, fallback)
 	dir, err := reconnectDir(cj, stale)
 	if err != nil {
 		return daemon.SessionEntry{}, err
